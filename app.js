@@ -631,7 +631,7 @@ function renderBills() {
 
   const fx = S.fx;
   $('fx-note').textContent = [...bills, ...incomeItems].some((b) => b.currency !== BASE())
-    ? `1 CAD = ${fx.rate.toFixed(4)} USD${fx.date ? ` · ${fx.date}` : ' · default rate'}`
+    ? `1 CAD = ${fx.rate.toFixed(4)} USD${fx.date ? ` · ${fxDateLabel(fx.date)}` : ' · default rate'}`
     : '';
 }
 
@@ -1136,13 +1136,14 @@ function openSettings() {
   $('s-tax-rate').value = S.settings.taxRate;
   $('s-tax-rate').disabled = !S.settings.taxEnabled;
   renderFxSetting();
+  $('s-fx-status').textContent = '';
   $('settings-dialog').showModal();
 }
 
 function renderFxSetting() {
   const fx = S.fx;
   $('s-fx').textContent = fx.date
-    ? `1 CAD = ${fx.rate.toFixed(4)} USD (European Central Bank rate from ${fx.date}). Updates once a day automatically.`
+    ? `1 CAD = ${fx.rate.toFixed(4)} USD, the European Central Bank rate from ${fxDateLabel(fx.date)}. A new rate comes out each weekday around 10am ET, and the app picks it up automatically.`
     : `Using a default of 1 CAD = ${fx.rate} USD until a live rate can be loaded.`;
 }
 
@@ -1223,9 +1224,20 @@ function importJson(file) {
 
 // ---------- Exchange rate ----------
 
+// The ECB publishes one rate per weekday, around 10am Eastern. Until today's is out,
+// keep checking (at most hourly) instead of settling on yesterday's rate for the day.
+const FX_RECHECK_MS = 60 * 60 * 1000;
+let fxLastAttempt = 0;
+const fxDateLabel = (d) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** Returns {ok, changed}. Without `force` it skips when today's rate is already in or it checked within the hour. */
 async function refreshFx(force = false) {
   const today = localDateStr();
-  if (!force && S.fx.fetchedOn === today) return true;
+  if (!force) {
+    if (S.fx.date === today) return { ok: true, changed: false };
+    if (Date.now() - Math.max(fxLastAttempt, S.fx.checkedAt || 0) < FX_RECHECK_MS) return { ok: true, changed: false };
+  }
+  fxLastAttempt = Date.now();
   const sources = [
     'https://api.frankfurter.dev/v1/latest?base=CAD&symbols=USD',
     'https://api.frankfurter.app/latest?from=CAD&to=USD',
@@ -1237,15 +1249,16 @@ async function refreshFx(force = false) {
       const j = await r.json();
       const rate = j?.rates?.USD;
       if (typeof rate === 'number' && rate > 0) {
-        S.fx = { rate, date: j.date || today, fetchedOn: today };
+        const changed = rate !== S.fx.rate || (j.date || today) !== S.fx.date;
+        S.fx = { rate, date: j.date || today, fetchedOn: today, checkedAt: Date.now() };
         save();
         renderBills();
         renderFxSetting();
-        return true;
+        return { ok: true, changed };
       }
     } catch (e) { /* try next source */ }
   }
-  return false;
+  return { ok: false, changed: false };
 }
 
 // ---------- Toast ----------
@@ -1367,10 +1380,17 @@ function wire() {
   $('s-tax-on').onchange = (e) => { S.settings.taxEnabled = e.target.checked; $('s-tax-rate').disabled = !e.target.checked; save(); renderBills(); };
   $('s-tax-rate').oninput = (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { S.settings.taxRate = Math.min(90, Math.max(0, v)); save(); renderBills(); } };
   $('s-fx-refresh').onclick = async () => {
+    // Shown inside Settings: a toast would sit behind the open dialog.
+    const status = $('s-fx-status');
     $('s-fx-refresh').textContent = 'Refreshing…';
-    const ok = await refreshFx(true);
+    status.textContent = '';
+    const { ok, changed } = await refreshFx(true);
     $('s-fx-refresh').textContent = 'Refresh rate';
-    if (!ok) toast("Couldn't load the exchange rate. Check your connection.");
+    status.classList.toggle('bad', !ok);
+    status.textContent = !ok ? "Couldn't load the exchange rate. Check your connection."
+      : changed ? `✓ Updated to 1 CAD = ${S.fx.rate.toFixed(4)} USD.`
+      : S.fx.date === localDateStr() ? "✓ Checked: you already have today's rate."
+      : `✓ Checked: ${fxDateLabel(S.fx.date)} is still the latest rate. New rates come out weekdays around 10am ET.`;
   };
   $('s-export').onclick = exportJson;
   $('s-csv').onclick = exportCsv;
@@ -1396,6 +1416,7 @@ function wire() {
 // Live clock: redraw 4x a second (display only — time comes from timestamps).
 let lastBillsRender = 0, lastDailyRender = 0;
 setInterval(() => {
+  if (!document.hidden) refreshFx(); // cheap: returns at once unless an hourly re-check is due
   if (!S.timer) return;
   renderTick();
   if (Date.now() - lastDailyRender >= 1000) { lastDailyRender = Date.now(); renderDaily(); }
