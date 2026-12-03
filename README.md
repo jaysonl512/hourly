@@ -10,6 +10,7 @@ A simple time tracker for hourly work that shows how close you are to covering y
 - **Monthly bills in CAD or USD.** CAD amounts are converted at the daily European Central Bank rate from [Frankfurter](https://frankfurter.dev).
 - **Progress bars.** A total bar plus one bar per bill, filled smallest-first (or proportionally). Once your bills are covered, the app shows your extra earnings.
 - **History.** Grouped by day. You can edit, delete (with undo) or add time manually.
+- **Earnings calendar.** A month view of what you earned each day, with days you hit your goal in green.
 - **Outside earnings.** Add money earned during a month that isn't logged in the app.
 - **Optional tax set-aside** (in Settings, off by default).
 - **Backup.** Export or import JSON, and export time to CSV.

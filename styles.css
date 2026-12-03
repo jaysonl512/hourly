@@ -269,6 +269,19 @@ button.cal-d:hover { border-color: var(--accent); background: var(--surface); }
 button.cal-d.off:hover { background: var(--warn-soft); }
 .cal-summary { margin-top: 10px; font-weight: 600; }
 
+/* Earnings calendar (read-only) */
+.ec-d { border-color: transparent; background: var(--surface-2); color: var(--text-3); }
+.ec-d span { min-height: 10px; font-size: 10.5px; color: var(--text); white-space: nowrap; }
+.ec-d.has { background: var(--accent-soft); color: var(--text); }
+.ec-d.has span { color: var(--accent-text); }
+.ec-d.hit { background: var(--success-soft); }
+.ec-d.hit span { color: var(--success-text); }
+.ec-d.we:not(.has), .ec-d.future { background: transparent; }
+.ec-d.off:not(.has) { background: var(--warn-soft); }
+.ec-d.off:not(.has) span { color: var(--warn-text); }
+.ec-key { display: flex; align-items: center; gap: 6px; margin: 0; }
+.ec-swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--success-soft); border: 1px solid var(--success-text); display: inline-block; }
+
 .goal-badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
 .goal-badge.hit { background: var(--success-soft); color: var(--success-text); }
 .pill { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); margin-right: 4px; vertical-align: 1px; }
@@ -281,6 +294,7 @@ button.cal-d.off:hover { background: var(--warn-soft); }
 
 /* History */
 .history-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.head-btns { display: flex; gap: 6px; }
 .week-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; padding: 12px 0 2px; font-weight: 600; }
 details > summary { list-style: none; cursor: pointer; user-select: none; }
 details > summary::-webkit-details-marker { display: none; }

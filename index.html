@@ -96,7 +96,10 @@
   <section class="card" id="history-card">
     <div class="history-head">
       <h3>History</h3>
-      <button class="small-btn" id="add-manual">+ Add time</button>
+      <div class="head-btns">
+        <button class="small-btn" id="open-earn-cal">Calendar</button>
+        <button class="small-btn" id="add-manual">+ Add time</button>
+      </div>
     </div>
     <div id="history"></div>
   </section>
@@ -182,6 +185,22 @@
     </div>
     <div class="cal" id="cal-grid"></div>
     <p class="small cal-summary" id="cal-summary"></p>
+    <div class="dialog-actions"><button class="primary" data-close>Done</button></div>
+  </div>
+</dialog>
+
+<!-- Earnings calendar -->
+<dialog id="earn-dialog">
+  <div class="dialog-body">
+    <h3>Earnings by day</h3>
+    <div class="cal-nav">
+      <button type="button" class="ghost icon" id="ec-prev" aria-label="Previous month">‹</button>
+      <strong id="ec-label"></strong>
+      <button type="button" class="ghost icon" id="ec-next" aria-label="Next month">›</button>
+    </div>
+    <div class="cal earn-cal" id="ec-grid"></div>
+    <p class="small cal-summary" id="ec-summary"></p>
+    <p class="muted small ec-key"><span class="ec-swatch"></span> Daily goal reached</p>
     <div class="dialog-actions"><button class="primary" data-close>Done</button></div>
   </div>
 </dialog>

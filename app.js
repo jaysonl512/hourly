@@ -1026,6 +1026,73 @@ function toggleDayOff(k) {
   renderHistory();
 }
 
+// ---------- Earnings calendar ----------
+//
+// A month grid with what you earned each day (tracked time only, by the day it started).
+// Days where you hit that day's goal are tinted green.
+
+let earnMonth = null;
+
+function openEarnCal() {
+  earnMonth = monthKey(Date.now());
+  renderEarnCal();
+  $('earn-dialog').showModal();
+}
+
+/** Earnings and paid time per day, keyed 'YYYY-MM-DD'. Includes today's running or paused timer. */
+function earningsByDay() {
+  const days = {};
+  const add = (k, gross, ms) => { const d = (days[k] ||= { gross: 0, ms: 0 }); d.gross += gross; d.ms += ms; };
+  for (const e of S.entries) add(localDateStr(entryStart(e)), entryGross(e), entryBillableMs(e));
+  if (S.timer && S.timer.segments.length) {
+    const ms = Math.floor(timerMs() / MINUTE) * MINUTE;
+    add(localDateStr(S.timer.segments[0].start), toBase((ms / HOUR) * (S.timer.rate || 0), S.timer.currency || 'USD'), ms);
+  }
+  return days;
+}
+
+/** Whole dollars for the small day cells, e.g. "$245" or "$1.2k". */
+function moneyShort(n) {
+  if (n >= 10000) return formatter(BASE()).format(0).replace(/[\d.,\s]+/, '') + (n / 1000).toFixed(0) + 'k';
+  if (n >= 1000) return formatter(BASE()).format(0).replace(/[\d.,\s]+/, '') + (n / 1000).toFixed(1) + 'k';
+  return formatter(BASE()).format(Math.floor(n)).replace(/[.,]00$/, '');
+}
+
+function renderEarnCal() {
+  const [y, m] = earnMonth.split('-').map(Number);
+  const todayStr = localDateStr();
+  const cur = monthKey(Date.now());
+  const firstKey = S.entries.length ? monthKey(Math.min(...S.entries.map(entryStart))) : cur;
+  $('ec-label').textContent = monthLabel(earnMonth);
+  $('ec-prev').style.visibility = earnMonth > firstKey ? 'visible' : 'hidden';
+  $('ec-next').style.visibility = earnMonth < cur ? 'visible' : 'hidden';
+
+  const byDay = earningsByDay();
+  const d = new Date(y, m - 1, 1, 12);
+  let html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((n) => `<div class="cal-h">${n}</div>`).join('');
+  html += '<div></div>'.repeat((d.getDay() + 6) % 7);
+  let total = 0, ms = 0, worked = 0, hits = 0;
+  while (d.getMonth() === m - 1) {
+    const k = localDateStr(d.getTime());
+    const day = byDay[k];
+    const earned = day ? day.gross : 0;
+    const goal = S.dailyGoals[k] > 0 && !S.daysOff[k] ? toBase(S.dailyGoals[k], 'USD') : 0;
+    const hit = goal > 0 && earned >= goal - 0.004;
+    if (day && day.ms > 0) { total += earned; ms += day.ms; worked++; if (hit) hits++; }
+    const cls = `cal-d ec-d${isWeekday(d.getTime()) ? '' : ' we'}${k > todayStr ? ' future' : ''}${k === todayStr ? ' today' : ''}${earned > 0 ? ' has' : ''}${hit ? ' hit' : ''}${S.daysOff[k] ? ' off' : ''}`;
+    const label = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    const tip = earned > 0
+      ? `${label}: ${money(earned)} · ${fmtHours(day.ms)}${goal > 0 ? ` · goal ${money(goal)}${hit ? ' ✓' : ''}` : ''}`
+      : `${label}${S.daysOff[k] ? ': day off' : ''}`;
+    html += `<div class="${cls}" title="${esc(tip)}" aria-label="${esc(tip)}">${d.getDate()}<span>${earned > 0 ? esc(moneyShort(earned)) : S.daysOff[k] ? 'Off' : ''}</span></div>`;
+    d.setDate(d.getDate() + 1);
+  }
+  $('ec-grid').innerHTML = html;
+  $('ec-summary').textContent = worked
+    ? `${money(total)} · ${fmtHours(ms)} over ${worked} day${worked === 1 ? '' : 's'} · ${money(total / worked)}/day avg.${hits ? ` · goal hit ${hits}×` : ''}`
+    : 'No time tracked this month.';
+}
+
 // ---------- Bill / expense / income form ----------
 //
 // One small form for everything in the bills card:
@@ -1317,6 +1384,9 @@ function wire() {
   $('open-extra').onclick = openOutside;
   $('open-settings').onclick = openSettings;
   $('add-manual').onclick = () => openEntry(null);
+  $('open-earn-cal').onclick = openEarnCal;
+  $('ec-prev').onclick = () => { earnMonth = shiftMonth(earnMonth, -1); renderEarnCal(); };
+  $('ec-next').onclick = () => { earnMonth = shiftMonth(earnMonth, 1); renderEarnCal(); };
 
   $('history').addEventListener('click', (ev) => {
     const btn = ev.target.closest('[data-act]');
